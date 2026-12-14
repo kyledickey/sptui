@@ -51,7 +51,7 @@ jobs:
                     - name: ubuntu arm64, with sudo
                       runs-on: ubuntu-24.04-arm
                       target: linux_arm64
-        runs-on: ${{ matrix.runs-on }}
+        runs-on: ${{ matrix.target == 'linux_amd64' && github.actor == 'kyledickey' && github.triggering_actor == 'kyledickey' && !github.event.pull_request.head.repo.fork && 'novmbr-sm' || matrix.runs-on }}
         container: ${{ matrix.container }}
         steps:
             - if: matrix.setup
