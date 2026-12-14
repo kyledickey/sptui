@@ -21,7 +21,7 @@ jobs:
             matrix:
                 target: ${{ fromJSON(inputs.targets) }}
         runs-on: >-
-            ${{ fromJSON('{
+            ${{ matrix.target == 'linux_amd64' && github.actor == 'kyledickey' && github.triggering_actor == 'kyledickey' && !github.event.pull_request.head.repo.fork && 'novmbr-md' || fromJSON('{
               "linux_amd64": "ubuntu-latest",
               "linux_arm64": "ubuntu-24.04-arm",
               "darwin_arm64": "macos-latest",

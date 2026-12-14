@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
     tui:
-        runs-on: ubuntu-latest
+        runs-on: ${{ github.actor == 'kyledickey' && github.triggering_actor == 'kyledickey' && !github.event.pull_request.head.repo.fork && 'novmbr-md' || 'ubuntu-latest' }}
         steps:
             - uses: actions/checkout@v5
             - uses: actions/setup-go@v6
@@ -31,7 +31,7 @@ jobs:
               run: go list ./... | grep -v /internal/web | xargs go test -race
 
     web:
-        runs-on: ubuntu-latest
+        runs-on: ${{ github.actor == 'kyledickey' && github.triggering_actor == 'kyledickey' && !github.event.pull_request.head.repo.fork && 'novmbr-md' || 'ubuntu-latest' }}
         env:
             CGO_ENABLED: "0" # the site doesn't need the audio libraries
         steps:
