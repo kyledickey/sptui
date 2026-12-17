@@ -62,11 +62,32 @@ go install github.com/kyledickey/sptui/cmd/sptui@latest
 sptui
 ```
 
-The first run opens your browser to log in to Spotify. You'll approve two
+The first run opens your browser to log in to Spotify. With the built-in player you'll approve two
 apps, one to play music and one to browse your library. To log out or switch accounts, press `u` in sptui, or run `sptui logout`.
 
 Want to look around first? `sptui -demo` uses made-up music and needs no
 account.
+
+### Local playback with Spotify Soloist
+
+If tracks keep skipping and the log says `failed retrieving aes key with code 1`,
+you can use Spotify's own playback engine. [Download Soloist](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates)
+(version 1.4 or newer), put `soloist` on your PATH and run `sptui`.
+
+1. Sign in to sptui for library access and playback controls if prompted.
+2. Get your [personal Soloist API key](https://developer.spotify.com/dashboard/soloist).
+   Soloist hides your input and saves the key itself.
+3. On the same Wi-Fi, open Spotify on your phone with the same account and
+   select **sptui Soloist** in Devices. A custom player name replaces “sptui”.
+
+On later launches sptui reuses the saved session and activates the computer.
+If you already run Soloist separately, start it with `--ws 127.0.0.1:0`.
+sptui leaves that process running when you quit. `sptui logout` leaves Soloist's
+key and pairing intact.
+
+Soloist mode uses the Spotify Web API for playback controls, so rate limits
+apply. Use `sptui -builtin` to switch back for one run. Remote-only mode
+(`enabled = false` under `[player]`) skips both local players.
 
 ### Settings
 
