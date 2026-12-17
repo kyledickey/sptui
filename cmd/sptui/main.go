@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
@@ -89,7 +88,6 @@ func run(args []string) error {
 	configPath := fs.String("config", filepath.Join(configDir, "config.toml"), "config file")
 	logPath := fs.String("log", filepath.Join(cacheDir, "sptui.log"), "log file")
 	debug := fs.Bool("debug", false, "include debug messages in the log")
-	builtin := fs.Bool("builtin", false, "use the built-in player even if Spotify Soloist is installed")
 	demoMode := fs.Bool("demo", false, "run with made-up music; no Spotify account needed")
 	showVersion := fs.Bool("version", false, "print the version")
 	fs.Usage = func() {
@@ -133,7 +131,6 @@ func run(args []string) error {
 		updated:      updated,
 		introShown:   updated != "", // it played before the update
 		demo:         *demoMode,
-		builtin:      *builtin,
 		configPath:   *configPath,
 		logPath:      *logPath,
 		tokenPath:    filepath.Join(cacheDir, "token.json"),
@@ -191,7 +188,6 @@ func run(args []string) error {
 type app struct {
 	keeper       *awake.Keeper
 	demo         bool
-	builtin      bool
 	configPath   string
 	logPath      string
 	tokenPath    string
@@ -268,19 +264,12 @@ func (a *app) session(ctx context.Context) (tui.Outcome, error) {
 		backend = d
 		opts.LocalDevice = "Demo Laptop"
 	} else {
-		var soloist string
-		if a.cfg.Player.Enabled && !a.builtin {
-			if path, err := exec.LookPath("soloist"); err == nil {
-				soloist = path
-			}
-		}
-		builtIn := a.cfg.Player.Enabled && soloist == ""
-		speakerToken, ok, err := a.login(ctx, builtIn)
+		speakerToken, ok, err := a.login(ctx)
 		if err != nil || !ok {
 			return tui.Quit, err
 		}
 		opts.Config = a.cfg // the login screen may have set up the user's own app
-		if builtIn {
+		if a.cfg.Player.Enabled {
 			if spk, err = a.startSpeaker(ctx, speakerToken); err != nil {
 				return tui.Quit, err
 			}
@@ -295,14 +284,6 @@ func (a *app) session(ctx context.Context) (tui.Outcome, error) {
 		// against Spotify's rate limit.
 		library := cache.New(client, a.libraryCache, a.log.With("pkg", "cache"))
 		var player tui.Player = client
-		if soloist != "" {
-			device, stop, err := startSoloist(ctx, soloist, a.cfg.Player.Name+" Soloist", os.Stderr)
-			if err != nil {
-				return tui.Quit, fmt.Errorf("Spotify Soloist: %w (use sptui -builtin to bypass Soloist)", err)
-			}
-			defer stop()
-			opts.LocalDevice = device
-		}
 		if spk != nil {
 			// Play through the speaker directly: instant, and immune to Web
 			// API rate limits. The Web API is only for browsing.
@@ -355,9 +336,9 @@ func (a *app) logout() error {
 // The approvals share one browser tab: Spotify shows its pages one after
 // the other (or none, for apps the user already allowed). It returns a
 // token for the speaker's first login, if it needed one.
-func (a *app) login(ctx context.Context, builtIn bool) (speakerToken string, ok bool, err error) {
+func (a *app) login(ctx context.Context) (speakerToken string, ok bool, err error) {
 	webNeeded := !a.authn.LoggedIn()
-	speakerNeeded := builtIn && !speaker.HasLogin(a.speakerState)
+	speakerNeeded := a.cfg.Player.Enabled && !speaker.HasLogin(a.speakerState)
 	if !webNeeded && !speakerNeeded {
 		return "", true, nil
 	}
@@ -423,7 +404,7 @@ func (a *app) login(ctx context.Context, builtIn bool) (speakerToken string, ok 
 	ok, err = tui.RunLogin(ctx, tui.LoginOptions{
 		Config:     a.cfg,
 		SaveConfig: func(c config.Config) error { return config.Save(a.configPath, c) },
-		Welcome:    webNeeded && (speakerNeeded || !builtIn), // no login at all
+		Welcome:    webNeeded && (speakerNeeded || !a.cfg.Player.Enabled), // no login at all
 		WebLogin:   webNeeded,
 		Start:      start,
 		OpenURL:    auth.OpenBrowser,
